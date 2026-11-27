@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag such as v1.0.0 to publish a release.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build universal app
+        run: VERSION="${GITHUB_REF_NAME#v}" ./scripts/build-app.sh --universal
+
+      - name: Archive
+        run: |
+          ditto -c -k --keepParent dist/QuadCast.app dist/QuadCast-macOS.zip
+          cd dist && shasum -a 256 QuadCast-macOS.zip > QuadCast-macOS.zip.sha256
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          dist/QuadCast-macOS.zip dist/QuadCast-macOS.zip.sha256
+          --verify-tag --generate-notes

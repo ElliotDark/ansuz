@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test and package
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build universal app
+        run: ./scripts/build-app.sh --universal
+
+      # No microphone on the runner, so only check what needs no hardware.
+      - name: Smoke test
+        run: |
+          swift run -c release qcs help
+          test "$(swift run -c release qcs color red --dry-run | wc -l | tr -d ' ')" = 8
+          codesign --verify --deep --strict dist/QuadCast.app
+          archs="$(lipo -archs dist/QuadCast.app/Contents/MacOS/QuadCast)"
+          [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
+          plutil -lint dist/QuadCast.app/Contents/Info.plist
+
+      - name: Archive
+        run: ditto -c -k --keepParent dist/QuadCast.app dist/QuadCast-macOS.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: QuadCast-macOS
+          path: dist/QuadCast-macOS.zip
+          if-no-files-found: error

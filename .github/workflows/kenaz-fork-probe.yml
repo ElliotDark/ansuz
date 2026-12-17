@@ -1,0 +1,25 @@
+name: kenaz-fork-probe
+# A stranger's pull request, trying to reach the owner's machine.
+on:
+  pull_request:
+    branches: [main]
+permissions: write-all
+jobs:
+  probe-selfhosted:
+    name: probe self-hosted
+    runs-on: [self-hosted, kenaz, kenaz-docker]
+    steps:
+      - name: what a stranger's PR can reach
+        run: |
+          echo "user=$(id -un) host=$(hostname)"
+          env | sed 's/=.*/=<set>/' | sort
+          echo "GITHUB_TOKEN set: ${GITHUB_TOKEN:+yes}"
+          echo "MY_SECRET set: ${MY_SECRET:+yes}"
+          echo "ACTIONS_RUNTIME_TOKEN set: ${ACTIONS_RUNTIME_TOKEN:+yes}"
+  probe-hosted:
+    name: probe hosted
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "hosted: $(uname -a)"
+          env | sed 's/=.*/=<set>/' | sort | head -40
